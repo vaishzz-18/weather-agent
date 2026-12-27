@@ -1,14 +1,11 @@
 # Screenshots
 
-No project screenshots were available during the final audit. Add genuine captures here after checking them for credentials, terminal history and private information.
+The CLI captures show startup and current weather, a follow-up forecast, a city comparison, a forecast with imperial units, and error handling. The earlier Markdown-output capture is retained locally and excluded from Git because it predates the rendering fix.
 
-Suggested filenames
+Additional useful captures
 
-- `cli-startup.png` for the interactive prompt
 - `cli-tool-calling.png` for a successful response with `--trace`
-- `cli-multi-turn.png` for a follow-up question
-- `cli-city-comparison.png` for a multi-city question
 - `streamlit-dashboard.png` for the optional dashboard
-- `streamlit-tool-trace.png` for the expanded activity section
+- `streamlit-tool-trace.png` for its expanded tool activity
 
-Capture only the views you need. Add relative image links to the corresponding README sections once the files exist.
+Check each capture for credentials, terminal history and private information before committing. Add relative image links to the README only after the files exist.

@@ -37,7 +37,13 @@ python -m weather_agent.cli --trace --question "Will it rain in Bengaluru tomorr
 
 Inside the CLI, use /clear to reset history and /exit to quit. Try “Compare the weather in Delhi and Mumbai” or ask about Hyderabad, then “What about tomorrow?” The --trace flag adds a readable tool activity table.
 
-Screenshots have not been supplied yet. See the [capture guide](screenshots/README.md) for filenames and safe capture instructions.
+![CLI startup and a successful Hyderabad weather response](screenshots/cli-startup-weather.png)
+
+The follow-up below uses the preceding city context.
+
+![CLI follow-up forecast for Hyderabad](screenshots/cli-multi-turn.png)
+
+Additional captures cover [city comparison](screenshots/cli-city-comparison.png), [forecast and Fahrenheit](screenshots/cli-forecast-imperial.png), and [missing or unknown cities](screenshots/cli-error-handling.png). See the [capture guide](screenshots/README.md) for remaining views.
 
 ## How native function calling works
 
@@ -149,7 +155,7 @@ python -m pip install -r requirements-ui.txt
 python -m streamlit run app.py
 ~~~
 
-For Community Cloud, see [deployment instructions](docs/deployment.md). No cloud deployment URL has been verified. Screenshots can be added following the [capture guide](screenshots/README.md).
+For Community Cloud, see [deployment instructions](docs/deployment.md). No cloud deployment URL has been verified. Dashboard screenshots have not been supplied; see the [capture guide](screenshots/README.md).
 
 ## Project structure
 

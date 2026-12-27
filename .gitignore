@@ -2,6 +2,8 @@
 .env.*
 !.env.example
 .streamlit/secrets.toml
+# Local capture of the pre-fix Markdown output
+screenshots/cli-before-markdown-fix.png
 *.pem
 *.key
 secrets/
