@@ -1,0 +1,5 @@
+google-genai>=3.12,<4
+httpx>=0.28,<1
+pydantic>=2.10,<3
+python-dotenv>=1,<2
+rich>=13,<16
