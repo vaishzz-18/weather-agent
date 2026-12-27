@@ -228,22 +228,8 @@ Final audit results
 
 Mocked orchestration tests do not establish live model availability. Retry the configured model or select an available model in GEMINI_MODEL.
 
-## Design decisions and trade-offs
-
-The CLI keeps the assignment focused on native calling. Python owns execution and validation, while WeatherClient isolates API details. The optional dashboard reuses this logic. A database, RAG system and multi-agent framework are unnecessary for session-based weather queries.
-
-## Security and configuration
-
-Credentials are loaded from environment variables, local .env or Streamlit secrets. Secret files are ignored by Git. Tool dispatch is allowlisted, inputs are validated, and tool execution is bounded. The dashboard also limits question length and requests per session. These limits cannot prevent public quota abuse. Use restricted keys and provider-side quotas for hosted demos.
-
-## Known limitations
-
-External service availability and Gemini quotas can interrupt requests. Forecasts are estimates. Geocoding uses a population heuristic and may need clarification. Conversation history is limited to eight completed turns and is not persisted. Public deployment needs separate access and quota review.
-
 ## Attribution and author
 
 Weather and geocoding data come from [Open-Meteo](https://open-meteo.com/), with location data from [GeoNames](https://www.geonames.org/). Gemini is provided by Google. Review provider terms for your use case.
 
 **Vaishnavi V Pagad** · Technical assignment submission for AdhokAI
-
-[Interview notes](docs/interview_notes.md) · [Architecture notes](docs/architecture.md) · [GitHub publication](docs/publication.md) · [Submission email draft](docs/submission_email.md)
