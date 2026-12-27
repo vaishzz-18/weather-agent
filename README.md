@@ -9,7 +9,7 @@ WeatherAgent connects natural-language questions to real Open-Meteo weather data
 [![Open-Meteo](https://img.shields.io/badge/Weather-Open--Meteo-1679A5)](https://open-meteo.com/)
 [![Streamlit](https://img.shields.io/badge/Optional-Streamlit-FF4B4B)](https://streamlit.io/)
 
-[Quick start](#quick-start) · [CLI demo](#cli-demonstration) · [Optional dashboard](#optional-streamlit-interface) · [Architecture](#system-architecture) · [Tests](#testing-and-verification) · [Structure](#project-structure)
+[Quick start](#quick-start) · [CLI demo](#cli-demonstration) · [Optional dashboard](#optional-streamlit-interface) · [Live dashboard](https://weather-agent-app-assignment.streamlit.app/) · [Architecture](#system-architecture) · [Tests](#testing-and-verification) · [Structure](#project-structure)
 
 ## Assignment objective
 
@@ -43,7 +43,26 @@ The follow-up below uses the preceding city context.
 
 ![CLI follow-up forecast for Hyderabad](screenshots/cli-multi-turn.png)
 
-Additional captures cover [city comparison](screenshots/cli-city-comparison.png), [forecast and Fahrenheit](screenshots/cli-forecast-imperial.png), and [missing or unknown cities](screenshots/cli-error-handling.png). See the [capture guide](screenshots/README.md) for remaining views.
+### City comparison
+
+![CLI comparison of Delhi and Mumbai](screenshots/cli-city-comparison.png)
+
+### Forecast and imperial units
+
+![CLI rain forecast and Tokyo weather in Fahrenheit](screenshots/cli-forecast-imperial.png)
+
+### Error handling
+
+![CLI clarification and unknown-city responses](screenshots/cli-error-handling.png)
+
+<details>
+<summary>Earlier CLI capture before the Markdown rendering fix</summary>
+
+![Earlier CLI output showing unrendered Markdown](screenshots/cli-before-markdown-fix.png)
+
+</details>
+
+See the [capture guide](screenshots/README.md) for additional views.
 
 ## How native function calling works
 
@@ -150,12 +169,18 @@ python -m weather_agent.cli
 
 The dashboard is an additional demonstration using the same agent, tools and weather client. It provides chat, current-condition cards, forecast tables, example questions, session reset and expandable tool activity.
 
+[Open the deployed WeatherAgent dashboard](https://weather-agent-app-assignment.streamlit.app/)
+
+The dashboard may require Streamlit sign-in. An unauthenticated check redirected to Streamlit authentication.
+
+![Streamlit dashboard showing a Dharwad weather response and tool activity](screenshots/streamlit-dashboard.png)
+
 ~~~bash
 python -m pip install -r requirements-ui.txt
 python -m streamlit run app.py
 ~~~
 
-For Community Cloud, see [deployment instructions](docs/deployment.md). No cloud deployment URL has been verified. Dashboard screenshots have not been supplied; see the [capture guide](screenshots/README.md).
+For Community Cloud setup, see the [deployment instructions](docs/deployment.md).
 
 ## Project structure
 
