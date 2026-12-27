@@ -12,6 +12,7 @@ from .weather_client import WeatherClient, WeatherError
 class ToolRegistry:
     weather: WeatherClient
     trace: list[dict] = field(default_factory=list)
+    results: list[dict] = field(default_factory=list)
 
     def execute(self, name: str, arguments: dict) -> dict:
         start = perf_counter()
@@ -32,6 +33,8 @@ class ToolRegistry:
             result = exc.result()
         except Exception:
             result = {"status": "error", "code": "tool_failure", "message": "Weather retrieval failed."}
+        if result.get("status") == "ok":
+            self.results.append(result)
         self.trace.append({
             "tool": name if name in ("get_current_weather", "get_weather_forecast") else "unknown",
             "arguments": validated, "success": result.get("status") == "ok",

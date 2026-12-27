@@ -67,6 +67,19 @@ Edit the local `.env` file and set `GEMINI_API_KEY` to your Google AI Studio API
 
 In interactive mode, use `/clear` to reset history and `/exit` to quit. Try comparing Delhi and Mumbai, asking for Tokyo in Fahrenheit, or following a current-weather question with “What about tomorrow?”
 
+The `--trace` option displays a compact tool activity table.
+
+## Browser interface
+
+Install the optional UI dependencies and start Streamlit from the repository directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-ui.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+The browser interface uses the same agent and weather client as the CLI. It displays current conditions as metric cards, forecasts in a table, and tool activity in an expandable section. Conversation history is scoped to the browser session.
+
 ## Tests
 
 ```powershell
@@ -90,7 +103,7 @@ Verification during implementation
 | Live CLI and follow-up | Passed using `gemini-3.1-flash-lite`; configured `gemini-3.8-flash` later returned HTTP 503 |
 | CLI help and missing-key startup | Verified |
 
-Mocked agent tests exercise native SDK content objects, tool responses, multiple calls, history and failures. The opt-in Gemini test separately verified a real native tool call and final answer. The optional Streamlit UI is omitted to keep the assignment focused on the CLI.
+Mocked agent tests exercise native SDK content objects, tool responses, multiple calls, history and failures. The opt-in Gemini test separately verified a real native tool call and final answer.
 
 If Gemini reports high demand, retry later or set `GEMINI_MODEL` to another function-calling model available to your account. The CLI limits request time and retries.
 
@@ -107,6 +120,7 @@ weather_agent/
 tests/              Unit and opt-in live tests
 docs/               Architecture and interview notes
 requirements*.txt  Runtime and test dependencies
+app.py             Streamlit browser interface
 ```
 
 ## Reliability and security

@@ -43,11 +43,13 @@ class WeatherAgent:
     def clear(self) -> None:
         self.turns.clear()
         self.tools.trace.clear()
+        self.tools.results.clear()
 
     def ask(self, question: str) -> str:
         if not question.strip():
             raise AgentError("Please enter a question.")
         self.tools.trace.clear()
+        self.tools.results.clear()
         turn = [types.Content(role="user", parts=[types.Part(text=question.strip())])]
         calls_used = 0
         for round_number in range(MAX_ROUNDS + 1):

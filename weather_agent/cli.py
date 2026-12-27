@@ -1,15 +1,34 @@
 """Interactive and single-question command line interface."""
 import argparse
-import json
-
 from rich.console import Console
 from rich.panel import Panel
+from rich.table import Table
 from rich.text import Text
 
 from .agent import AgentError, WeatherAgent
 from .config import Settings
 from .tools import ToolRegistry
 from .weather_client import WeatherClient
+
+
+def show_trace(console: Console, events: list[dict]) -> None:
+    """Present execution details in a readable terminal table."""
+    if not events:
+        console.print("[dim]No weather tools were called.[/dim]")
+        return
+    table = Table(title="Weather tool activity", title_style="bold cyan", border_style="dim")
+    table.add_column("Tool", style="cyan")
+    table.add_column("Location / input")
+    table.add_column("Status")
+    table.add_column("Time", justify="right")
+    for event in events:
+        location = event.get("location") or {}
+        label = ", ".join(str(location[k]) for k in ("name", "admin1", "country") if location.get(k))
+        label = label or event.get("arguments", {}).get("city", "—")
+        status = Text("Success" if event["success"] else event["summary"],
+                      style="green" if event["success"] else "red")
+        table.add_row(Text(event["tool"]), Text(label), status, f'{event["duration_ms"]:.1f} ms')
+    console.print(table)
 
 
 def main() -> int:
@@ -29,13 +48,14 @@ def main() -> int:
 
         def ask(question: str) -> bool:
             try:
-                console.print(Text(agent.ask(question), style="cyan"))
+                console.print(Panel(Text(agent.ask(question)), title="WeatherAgent",
+                                    border_style="cyan", padding=(0, 1)))
                 ok = True
             except AgentError as exc:
                 console.print(Text(str(exc), style="red"))
                 ok = False
             if args.trace:
-                console.print(Text(json.dumps(agent.tools.trace, indent=2, ensure_ascii=False)))
+                show_trace(console, agent.tools.trace)
             return ok
 
         if args.question is not None:

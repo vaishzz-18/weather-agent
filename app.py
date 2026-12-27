@@ -1,0 +1,131 @@
+"""Browser interface for WeatherAgent. Run with streamlit run app.py."""
+import streamlit as st
+
+from weather_agent.agent import AgentError, WeatherAgent
+from weather_agent.config import Settings
+from weather_agent.tools import ToolRegistry
+from weather_agent.weather_client import WeatherClient
+
+st.set_page_config(page_title="WeatherAgent", page_icon="🌤️", layout="centered")
+
+st.markdown("""
+<style>
+.weather-hero {background: linear-gradient(120deg,#12345b,#176c8c 70%,#368e9a);
+  padding: 1.65rem 1.8rem; border-radius: 18px; color: white; margin-bottom: 1rem;}
+.weather-hero h1 {color: white; font-size: 2.25rem; margin: 0; letter-spacing: -.04em;}
+.weather-hero p {color: #d6edf5; margin: .4rem 0 0; font-size: 1rem;}
+[data-testid="stMetric"] {border: 1px solid rgba(128,150,170,.3);
+  border-radius: 12px; padding: .8rem; background: rgba(100,150,180,.05);}
+</style>
+<div class="weather-hero"><h1>🌤️ WeatherAgent</h1>
+<p>Live conditions and forecasts, in a conversation.</p></div>
+""", unsafe_allow_html=True)
+
+
+def value_with_unit(value, unit):
+    """Keep missing measurements visibly unavailable."""
+    if value is None:
+        return "Unavailable"
+    return f"{value:g} {unit or ''}".strip() if isinstance(value, (int, float)) else str(value)
+
+
+def render_weather(result):
+    location = result.get("location") or {}
+    place = ", ".join(str(location[k]) for k in ("name", "admin1", "country") if location.get(k))
+    with st.container(border=True):
+        st.markdown(f"#### {place}")
+        if "current" in result:
+            current, units = result["current"], result.get("current_units", {})
+            st.caption(f"Current conditions · {current.get('time', 'Time unavailable')} · Local time")
+            st.markdown(f"**{current.get('condition') or 'Condition unavailable'}**")
+            columns = st.columns(4)
+            for col, label, key in zip(columns, ("Temperature", "Feels like", "Humidity", "Wind"),
+                                       ("temperature_2m", "apparent_temperature",
+                                        "relative_humidity_2m", "wind_speed_10m")):
+                col.metric(label, value_with_unit(current.get(key), units.get(key)))
+            if current.get("precipitation") is not None:
+                st.caption("Precipitation · " + value_with_unit(
+                    current["precipitation"], units.get("precipitation")))
+        elif "daily" in result:
+            daily, units = result["daily"], result.get("daily_units", {})
+            st.caption("Daily forecast · Destination local dates")
+            rows = []
+            for i, date in enumerate(daily.get("time", [])):
+                def item(key):
+                    values = daily.get(key) or []
+                    return values[i] if i < len(values) else None
+                rows.append({
+                    "Date": date, "Conditions": item("conditions") or "Unavailable",
+                    "Low": value_with_unit(item("temperature_2m_min"), units.get("temperature_2m_min")),
+                    "High": value_with_unit(item("temperature_2m_max"), units.get("temperature_2m_max")),
+                    "Rain chance": value_with_unit(item("precipitation_probability_max"),
+                                                   units.get("precipitation_probability_max")),
+                })
+            st.dataframe(rows, hide_index=True, width="stretch")
+        st.caption("Source · Open-Meteo")
+
+
+def render_details(message):
+    for result in message.get("results", []):
+        render_weather(result)
+    if message.get("trace"):
+        with st.expander("Tool activity"):
+            rows = []
+            for event in message["trace"]:
+                location = event.get("location") or {}
+                rows.append({"Tool": event["tool"], "City": location.get("name") or
+                             event.get("arguments", {}).get("city", "—"),
+                             "Status": "Success" if event["success"] else event["summary"],
+                             "Duration": f'{event["duration_ms"]:.1f} ms'})
+            st.dataframe(rows, hide_index=True, width="stretch")
+
+
+if "agent" not in st.session_state:
+    try:
+        settings = Settings.load()
+        st.session_state.weather_client = WeatherClient()
+        st.session_state.agent = WeatherAgent.create(settings, ToolRegistry(st.session_state.weather_client))
+        st.session_state.messages = []
+    except ValueError as exc:
+        st.error(str(exc))
+        st.stop()
+
+with st.sidebar:
+    st.markdown("### Conversation")
+    if st.button("Clear conversation", width="stretch"):
+        st.session_state.agent.clear()
+        st.session_state.messages = []
+        st.rerun()
+    st.caption("Weather data from Open-Meteo. Forecasts are estimates.")
+
+if not st.session_state.messages:
+    st.markdown("### What would you like to know?")
+    st.caption("Ask about current conditions, tomorrow's forecast, or compare cities.")
+    for example in ("What's the weather in Dharwad?", "Will it rain in Bengaluru tomorrow?",
+                    "Compare the weather in Delhi and Mumbai."):
+        if st.button(example, width="stretch"):
+            st.session_state.pending = example
+            st.rerun()
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["text"])
+        render_details(message)
+
+question = st.chat_input("Ask a weather question") or st.session_state.pop("pending", None)
+if question:
+    st.session_state.messages.append({"role": "user", "text": question})
+    with st.chat_message("user"):
+        st.markdown(question)
+    with st.chat_message("assistant"):
+        try:
+            with st.spinner("Checking weather…"):
+                answer = st.session_state.agent.ask(question)
+            message = {"role": "assistant", "text": answer,
+                       "results": list(st.session_state.agent.tools.results),
+                       "trace": list(st.session_state.agent.tools.trace)}
+        except AgentError as exc:
+            message = {"role": "assistant", "text": str(exc)}
+        st.markdown(message["text"])
+        render_details(message)
+        st.session_state.messages.append(message)
