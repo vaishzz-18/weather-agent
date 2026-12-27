@@ -94,6 +94,16 @@ def test_api_failure_and_empty_response():
         agent.ask("Hello")
 
 
+@pytest.mark.parametrize("code,description", [(503, "temporarily unavailable"), (429, "quota")])
+def test_provider_status_is_actionable(code, description):
+    error = RuntimeError("private provider details")
+    error.code = code
+    agent, _, _ = setup([error])
+    with pytest.raises(AgentError, match=description) as exc:
+        agent.ask("Hello")
+    assert "private provider details" not in str(exc.value)
+
+
 def test_preserves_original_model_content_and_bounds_history():
     original = response(types.Part(
         function_call=types.FunctionCall(name="get_current_weather", args={"city": "Paris"}),

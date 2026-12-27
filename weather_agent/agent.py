@@ -37,7 +37,8 @@ class WeatherAgent:
 
     @classmethod
     def create(cls, settings: Settings, tools: ToolRegistry) -> "WeatherAgent":
-        return cls(genai.Client(api_key=settings.api_key), settings.model, tools)
+        options = types.HttpOptions(timeout=30000, retry_options=types.HttpRetryOptions(attempts=2))
+        return cls(genai.Client(api_key=settings.api_key, http_options=options), settings.model, tools)
 
     def clear(self) -> None:
         self.turns.clear()
@@ -54,7 +55,11 @@ class WeatherAgent:
             try:
                 response = self.client.models.generate_content(
                     model=self.model, contents=contents, config=self.config)
-            except Exception:
+            except Exception as exc:
+                if getattr(exc, "code", None) == 503:
+                    raise AgentError("Gemini is temporarily unavailable due to high demand. Try again later or select another available GEMINI_MODEL.") from None
+                if getattr(exc, "code", None) == 429:
+                    raise AgentError("Gemini quota or rate limit reached. Check your quota and try again later.") from None
                 raise AgentError("Gemini request failed. Check your API key, model access and network.") from None
             candidates = getattr(response, "candidates", None)
             content = candidates[0].content if candidates else None

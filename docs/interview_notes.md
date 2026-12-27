@@ -2,7 +2,7 @@
 
 ## 60-second explanation
 
-WeatherAgent is a Python CLI that connects Gemini to Open-Meteo. The model reads the user's question and decides whether to request a native function call. My agent validates the arguments, runs an allowlisted weather function and sends the actual result back to Gemini. Gemini then summarizes the result. The CLI supports follow-up questions, optional tool traces and clear error messages. I tested the components with mocked APIs and verified Open-Meteo live. The Gemini round trip still needs a valid key for live verification.
+WeatherAgent is a Python CLI that connects Gemini to Open-Meteo. The model reads the user's question and decides whether to request a native function call. My agent validates the arguments, runs an allowlisted weather function and sends the actual result back to Gemini. Gemini then summarizes the result. The CLI supports follow-up questions, optional tool traces and clear error messages. I tested the components with mocked APIs and verified both Open-Meteo and a Gemini native tool-calling round trip live.
 
 ## How the code works
 

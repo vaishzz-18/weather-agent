@@ -84,12 +84,15 @@ Verification during implementation
 
 | Check | Result |
 | --- | --- |
-| Deterministic suite | 25 passed, 2 live tests skipped |
+| Deterministic suite | 27 passed, 2 live tests skipped |
 | Open-Meteo live test | 1 passed, Gemini test skipped |
-| Gemini native round trip | Pending API key and account access |
+| Gemini native round trip | Passed live end-to-end test with locally configured credentials |
+| Live CLI and follow-up | Passed using `gemini-3.1-flash-lite`; configured `gemini-3.8-flash` later returned HTTP 503 |
 | CLI help and missing-key startup | Verified |
 
-Mocked agent tests exercise native SDK content objects, tool responses, multiple calls, history and failures. They cannot establish live model behavior. The optional Streamlit UI is omitted while live Gemini verification is pending.
+Mocked agent tests exercise native SDK content objects, tool responses, multiple calls, history and failures. The opt-in Gemini test separately verified a real native tool call and final answer. The optional Streamlit UI is omitted to keep the assignment focused on the CLI.
+
+If Gemini reports high demand, retry later or set `GEMINI_MODEL` to another function-calling model available to your account. The CLI limits request time and retries.
 
 ## Repository
 
@@ -116,7 +119,7 @@ Weather data and geocoding are provided by [Open-Meteo](https://open-meteo.com/)
 
 ## GitHub upload
 
-After configuring the key locally and completing the live Gemini test, create an empty GitHub repository. Review the files and run the following commands, replacing the remote URL with your repository URL.
+After configuring the key locally and completing the live Gemini test, create an empty GitHub repository. Review the files and run the following commands, replacing the remote URL with your repository URL. If the implementation is already committed, skip the commit command.
 
 ```powershell
 git status
