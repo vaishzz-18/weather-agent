@@ -1,5 +1,6 @@
 """Browser interface for WeatherAgent. Run with streamlit run app.py."""
 from html import escape
+from time import monotonic
 
 import streamlit as st
 
@@ -7,6 +8,10 @@ from weather_agent.agent import AgentError, WeatherAgent
 from weather_agent.config import Settings
 from weather_agent.tools import ToolRegistry
 from weather_agent.weather_client import WeatherClient
+
+MAX_QUESTIONS_PER_SESSION = 20
+MAX_QUESTION_LENGTH = 1000
+MIN_REQUEST_INTERVAL = 2.0
 
 st.set_page_config(page_title="WeatherAgent", page_icon="🌤️", layout="centered")
 
@@ -106,13 +111,22 @@ def render_details(message):
 
 if "agent" not in st.session_state:
     try:
-        settings = Settings.load()
+        try:
+            secrets = {key: st.secrets.get(key, "") for key in ("GEMINI_API_KEY", "GEMINI_MODEL")}
+        except FileNotFoundError:
+            secrets = {}
+        settings = Settings.load(secrets)
         st.session_state.weather_client = WeatherClient()
         st.session_state.agent = WeatherAgent.create(settings, ToolRegistry(st.session_state.weather_client))
         st.session_state.messages = []
+        st.session_state.request_count = 0
+        st.session_state.last_request = 0.0
     except ValueError as exc:
         st.error(str(exc))
         st.stop()
+
+st.session_state.setdefault("request_count", 0)
+st.session_state.setdefault("last_request", 0.0)
 
 with st.sidebar:
     st.markdown("### Conversation")
@@ -121,6 +135,7 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
     st.caption("Weather data from Open-Meteo. Forecasts are estimates.")
+    st.caption(f"Session requests · {st.session_state.request_count}/{MAX_QUESTIONS_PER_SESSION}")
 
 if not st.session_state.messages:
     st.markdown("### What would you like to know?")
@@ -136,8 +151,20 @@ for message in st.session_state.messages:
         st.markdown(message["text"])
         render_details(message)
 
-question = st.chat_input("Ask a weather question") or st.session_state.pop("pending", None)
+question = st.chat_input("Ask a weather question", max_chars=MAX_QUESTION_LENGTH) or st.session_state.pop("pending", None)
 if question:
+    if len(question) > MAX_QUESTION_LENGTH:
+        st.warning("Please shorten your question to 1,000 characters.")
+        st.stop()
+    if st.session_state.request_count >= MAX_QUESTIONS_PER_SESSION:
+        st.warning("This session has reached its request limit.")
+        st.stop()
+    now = monotonic()
+    if st.session_state.last_request and now - st.session_state.last_request < MIN_REQUEST_INTERVAL:
+        st.warning("Please wait a moment before sending another question.")
+        st.stop()
+    st.session_state.request_count += 1
+    st.session_state.last_request = now
     st.session_state.messages.append({"role": "user", "text": question})
     with st.chat_message("user"):
         st.markdown(question)

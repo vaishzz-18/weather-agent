@@ -1,155 +1,218 @@
 # WeatherAgent
 
-WeatherAgent is a command-line weather assistant built for the AdhokAI technical assignment. It uses Gemini's native function calling to turn natural-language questions into validated Python tool calls, retrieves real weather data from Open-Meteo, and returns the results to Gemini for a concise answer.
+**Natural Language Weather Assistant with LLM Tool Calling**
 
-## Features
+WeatherAgent connects natural-language questions to real Open-Meteo weather data using Gemini's native function calling. The CLI is the primary interface. An optional Streamlit dashboard uses the same agent and tools.
 
-- Current conditions and daily forecasts, with metric or imperial units
-- City geocoding, country filtering and clarification for ambiguous matches
-- Multi-turn conversations, comparisons and bounded tool execution
-- Optional execution traces with validated arguments, duration and result status
-- Structured errors for network, input and API failures
-- Deterministic tests and opt-in live integration tests
+[![Python](https://img.shields.io/badge/Python-3.11%2B-blue)](https://www.python.org/)
+[![Gemini](https://img.shields.io/badge/Gemini-Gen%20AI%20SDK-4285F4)](https://ai.google.dev/)
+[![Open-Meteo](https://img.shields.io/badge/Weather-Open--Meteo-1679A5)](https://open-meteo.com/)
+[![Streamlit](https://img.shields.io/badge/Optional-Streamlit-FF4B4B)](https://streamlit.io/)
 
-## Stack
+[Quick start](#quick-start) · [CLI demo](#cli-demonstration) · [Optional dashboard](#optional-streamlit-interface) · [Architecture](#system-architecture) · [Tests](#testing-and-verification) · [Structure](#project-structure)
 
-Python 3.11+, Google Gen AI SDK, Open-Meteo, HTTPX, Pydantic, python-dotenv, Rich and pytest.
+## Assignment objective
 
-## Architecture
+Developed as a technical assignment for AdhokAI. The application lets an LLM decide whether a question needs weather data, request a structured function call, and use the returned data to formulate an answer. This repository is an independent assignment submission.
 
-```mermaid
+## Key features
+
+- Native Gemini function calls with validated, allowlisted Python execution
+- Current conditions and daily forecasts from Open-Meteo, with metric and imperial units
+- City resolution and clarification for comparable ambiguous matches
+- Interactive and single-question CLI, optional tool activity, and multi-turn history
+- Multi-location queries, bounded tool loops, and structured service errors
+- Deterministic tests and opt-in live tests
+- Optional Streamlit chat dashboard
+
+## CLI demonstration
+
+After [Quick start](#quick-start), launch the interactive CLI.
+
+~~~bash
+python -m weather_agent.cli
+python -m weather_agent.cli --question "What's the weather in Hyderabad, India?"
+python -m weather_agent.cli --trace --question "Will it rain in Bengaluru tomorrow?"
+~~~
+
+Inside the CLI, use /clear to reset history and /exit to quit. Try “Compare the weather in Delhi and Mumbai” or ask about Hyderabad, then “What about tomorrow?” The --trace flag adds a readable tool activity table.
+
+Screenshots have not been supplied yet. See the [capture guide](screenshots/README.md) for filenames and safe capture instructions.
+
+## How native function calling works
+
+1. The user enters a question. The agent sends it, recent history and tool declarations to Gemini.
+2. Gemini chooses whether to answer directly or request a function with structured arguments.
+3. Python validates the arguments and dispatches only an allowlisted weather function.
+4. WeatherClient geocodes the city and fetches data from Open-Meteo.
+5. The agent returns the structured result to Gemini, preserving the original model content and call ID.
+6. Gemini produces an answer or requests another tool. The loop stops at its configured limits.
+
+The model requests functions. Python executes them. This excerpt from [weather_agent/agent.py](weather_agent/agent.py) shows the response handoff inside the loop.
+
+~~~python
+turn.append(content)
+parts = []
+for call in calls:
+    result = self.tools.execute(call.name or "", dict(call.args or {}))
+    parts.append(types.Part.from_function_response(
+        name=call.name or "unknown", response=result, id=call.id))
+turn.append(types.Content(role="user", parts=parts))
+~~~
+
+## System architecture
+
+~~~mermaid
 flowchart LR
-    U[CLI user] --> A[WeatherAgent]
-    A <--> G[Gemini]
-    A --> T[Validated tool registry]
-    T --> W[WeatherClient]
-    W --> C[Open-Meteo geocoding]
-    W --> F[Open-Meteo forecast API]
-    W --> T
-    T --> A
-```
+    CLI[CLI] --> Agent[WeatherAgent]
+    UI[Optional Streamlit] --> Agent
+    Agent <--> Gemini[Gemini]
+    Agent --> Tools[ToolRegistry and validation]
+    Tools --> Client[WeatherClient]
+    Client --> Geo[Open-Meteo geocoding]
+    Client --> Weather[Open-Meteo weather]
+    Client --> Tools
+    Tools --> Agent
+~~~
 
-```mermaid
+~~~mermaid
 sequenceDiagram
-    User->>Agent: Weather question
-    Agent->>Gemini: History and tool declarations
-    Gemini-->>Agent: Native function call
-    Agent->>Weather tool: Validated arguments
-    Weather tool->>Open-Meteo: Geocode and fetch weather
-    Open-Meteo-->>Weather tool: Actual data
-    Weather tool-->>Agent: Structured result
-    Agent->>Gemini: Function response
-    Gemini-->>Agent: Grounded answer
-    Agent-->>User: Answer
-```
+    participant U as User
+    participant A as WeatherAgent
+    participant G as Gemini
+    participant T as ToolRegistry
+    participant W as WeatherClient
+    participant O as Open-Meteo
+    U->>A: Question
+    A->>G: History and tool declarations
+    G-->>A: Native function call
+    A->>T: Name and arguments
+    T->>T: Validate arguments
+    T->>W: Execute weather request
+    W->>O: Geocode and fetch weather
+    O-->>W: Weather data
+    W-->>T: Structured result
+    T-->>A: Tool result
+    A->>G: Function response
+    G-->>A: Final answer
+    A-->>U: Display answer
+~~~
 
-The agent sends explicit function declarations with the question and history. Gemini can return text or native function calls. The agent validates each call, executes only allowlisted tools, preserves the original model content and sends matching function responses back. It repeats until Gemini answers or a limit is reached. Complete turns are retained for follow-up questions.
+## Available tools
 
-## Installation
+| Function | Purpose | Required | Optional | Returns |
+| --- | --- | --- | --- | --- |
+| get_current_weather | Current conditions | city | country, units | Location, time, temperature, apparent temperature, humidity, wind, precipitation, condition and units |
+| get_weather_forecast | Daily outlook | city | days, country, units | Location, local dates, low/high, conditions, precipitation probability, wind and units |
 
-From the repository directory, using PowerShell
+Units are metric or imperial, with metric as the default. Forecast days range from 1 to 7 and default to 3. Country accepts a name or two-letter code. Results include source and status; failures return structured errors. Fields can be unavailable.
 
-```powershell
+## Technology stack
+
+| Component | Role |
+| --- | --- |
+| Python and Rich | Explicit execution loop and terminal presentation |
+| Google Gen AI SDK | Native Gemini declarations and responses without an orchestration framework |
+| Open-Meteo | Public geocoding and weather endpoints |
+| HTTPX and Pydantic | HTTP requests and validated inputs and responses |
+| python-dotenv and pytest | Local configuration and automated tests |
+| Streamlit | Optional browser interface |
+
+## Quick start
+
+Replace YOUR-USERNAME with the GitHub owner once the repository is published.
+
+~~~bash
+git clone https://github.com/YOUR-USERNAME/weather-agent.git
+cd weather-agent
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-Copy-Item .env.example .env
-```
+~~~
 
-Edit the local `.env` file and set `GEMINI_API_KEY` to your Google AI Studio API key. Set `GEMINI_MODEL` to a function-calling model available to your account. The default is `gemini-3.8-flash`, listed in the [Google model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash). Availability and quotas depend on your account. Open-Meteo's public endpoint needs no key for this demonstration.
+Activate the environment in PowerShell with `.\.venv\Scripts\Activate.ps1`, or on macOS/Linux with `source .venv/bin/activate`. If PowerShell activation is restricted, invoke `.\.venv\Scripts\python.exe` directly in place of python.
 
-## Run
+~~~bash
+python -m pip install -r requirements-core.txt
+~~~
 
-```powershell
-.\.venv\Scripts\python.exe -m weather_agent.cli
-.\.venv\Scripts\python.exe -m weather_agent.cli --question "What's the weather in Hyderabad, India?"
-.\.venv\Scripts\python.exe -m weather_agent.cli --trace --question "Will it rain in Bengaluru tomorrow?"
-```
+Copy .env.example to .env using `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` on macOS/Linux. Set GEMINI_API_KEY locally using a key from [Google AI Studio](https://aistudio.google.com/). Set GEMINI_MODEL to a function-calling model available to your API project. The default is gemini-3.8-flash. Model access and quotas vary. Open-Meteo requires no key for the public endpoints used here.
 
-In interactive mode, use `/clear` to reset history and `/exit` to quit. Try comparing Delhi and Mumbai, asking for Tokyo in Fahrenheit, or following a current-weather question with “What about tomorrow?”
+~~~bash
+python -m weather_agent.cli
+~~~
 
-The CLI displays weather cards with local time, units and source. The `--trace` option adds a compact tool activity table. Forecasts appear in a daily table.
+## Optional Streamlit Interface
 
-## Browser interface
+The dashboard is an additional demonstration using the same agent, tools and weather client. It provides chat, current-condition cards, forecast tables, example questions, session reset and expandable tool activity.
 
-Install the optional UI dependencies and start Streamlit from the repository directory.
+~~~bash
+python -m pip install -r requirements-ui.txt
+python -m streamlit run app.py
+~~~
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-ui.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py
-```
+For Community Cloud, see [deployment instructions](docs/deployment.md). No cloud deployment URL has been verified. Screenshots can be added following the [capture guide](screenshots/README.md).
 
-The browser interface uses the same agent and weather client as the CLI. It displays current conditions as metric cards, forecasts in a table, and tool activity in an expandable section. Conversation history is scoped to the browser session.
+## Project structure
 
-## Tests
+~~~text
+weather_agent/
+  agent.py           Native calling loop and conversation history
+  cli.py             Interactive and single-question interface
+  config.py          Environment and secret configuration
+  schemas.py         Validated inputs and API records
+  terminal.py        Terminal cards and activity tables
+  tools.py           Declarations, dispatch and execution trace
+  weather_client.py  Geocoding and weather API requests
+tests/               Deterministic and opt-in live tests
+docs/                Architecture, interview notes and deployment guide
+screenshots/         Capture guide
+app.py               Optional Streamlit entry point
+requirements*.txt   Core, test and dashboard dependencies
+~~~
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-$env:RUN_LIVE_WEATHER="1"
-.\.venv\Scripts\python.exe -m pytest -q -m live tests/test_live.py
-Remove-Item Env:RUN_LIVE_WEATHER
-# After configuring a Gemini key
-$env:RUN_LIVE_GEMINI="1"
-.\.venv\Scripts\python.exe -m pytest -q -m live tests/test_live.py
-Remove-Item Env:RUN_LIVE_GEMINI
-```
+## Error handling and reliability
 
-Verification during implementation
+Missing locations prompt clarification through the model. Unknown or ambiguous cities produce structured tool errors. HTTP timeouts and server errors receive a bounded retry; rate limits and invalid responses are reported. Tool arguments are validated before execution. Gemini failures and missing credentials produce user-facing errors. The loop allows five tool rounds and ten calls per question.
+
+The system instructions ask Gemini to use retrieved data and acknowledge failures. Model compliance can vary, so factual accuracy is not guaranteed.
+
+## Testing and verification
+
+~~~bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+~~~
+
+The default suite uses mocked HTTP and Gemini responses. It covers validation, orchestration, history, errors and terminal output. Live tests require explicit opt-in and network access.
+
+In PowerShell, set `$env:RUN_LIVE_WEATHER="1"` or `$env:RUN_LIVE_GEMINI="1"`, then run `python -m pytest -q -m live tests/test_live.py`. Remove the environment variables afterward. On macOS/Linux, prefix the command with the desired variable assignment.
+
+Final audit results
 
 | Check | Result |
 | --- | --- |
-| Deterministic suite | 30 passed, 2 live tests skipped |
-| Open-Meteo live test | 1 passed, Gemini test skipped |
-| Gemini native round trip | Passed live end-to-end test with locally configured credentials |
-| Live CLI and follow-up | Passed using `gemini-3.1-flash-lite`; configured `gemini-3.8-flash` later returned HTTP 503 |
-| CLI help and missing-key startup | Verified |
+| Deterministic suite | 31 passed, 2 live tests skipped |
+| Live Open-Meteo | Passed |
+| Configured Gemini model, gemini-3.8-flash | Failed with HTTP 504 deadline exceeded during audit |
+| Alternate Gemini model, gemini-3.1-flash-lite | Live end-to-end test passed |
 
-Mocked agent tests exercise native SDK content objects, tool responses, multiple calls, history and failures. The opt-in Gemini test separately verified a real native tool call and final answer.
+Mocked orchestration tests do not establish live model availability. Retry the configured model or select an available model in GEMINI_MODEL.
 
-If Gemini reports high demand, retry later or set `GEMINI_MODEL` to another function-calling model available to your account. The CLI limits request time and retries.
+## Design decisions and trade-offs
 
-## Repository
+The CLI keeps the assignment focused on native calling. Python owns execution and validation, while WeatherClient isolates API details. The optional dashboard reuses this logic. A database, RAG system and multi-agent framework are unnecessary for session-based weather queries.
 
-```text
-weather_agent/
-  agent.py           Gemini loop and session history
-  cli.py             Interactive and single-question CLI
-  terminal.py        Weather cards and tool activity formatting
-  config.py          Environment configuration
-  schemas.py         Validated inputs and API records
-  tools.py           Tool declarations, allowlist and trace
-  weather_client.py  Geocoding, weather requests and WMO codes
-tests/              Unit and opt-in live tests
-docs/               Architecture and interview notes
-requirements*.txt  Runtime and test dependencies
-app.py             Streamlit browser interface
-```
+## Security and configuration
 
-## Reliability and security
+Credentials are loaded from environment variables, local .env or Streamlit secrets. Secret files are ignored by Git. Tool dispatch is allowlisted, inputs are validated, and tool execution is bounded. The dashboard also limits question length and requests per session. These limits cannot prevent public quota abuse. Use restricted keys and provider-side quotas for hosted demos.
 
-HTTP requests use timeouts and a single retry for timeouts or server errors. Invalid responses and rate limits become structured errors. Location resolution uses exact normalized names when possible and asks for clarification when comparable matches remain. A dominant population can select a well-known city, so include a country for precision. Forecasts cover one to seven local days and are estimates, not guarantees.
+## Known limitations
 
-Keys stay in the environment or ignored `.env` file. Tool dispatch is allowlisted and arguments are validated. Traces contain tool metadata and locations, so review them before sharing. Model instructions require grounded weather answers, though model compliance can vary. No database or authentication is used.
+External service availability and Gemini quotas can interrupt requests. Forecasts are estimates. Geocoding uses a population heuristic and may need clarification. Conversation history is limited to eight completed turns and is not persisted. Public deployment needs separate access and quota review.
 
-Weather data and geocoding are provided by [Open-Meteo](https://open-meteo.com/), with location data based on [GeoNames](https://www.geonames.org/). Check Open-Meteo's terms for commercial use.
+## Attribution and author
 
-## GitHub upload
+Weather and geocoding data come from [Open-Meteo](https://open-meteo.com/), with location data from [GeoNames](https://www.geonames.org/). Gemini is provided by Google. Review provider terms for your use case.
 
-After configuring the key locally and completing the live Gemini test, create an empty GitHub repository. Review the files and run the following commands, replacing the remote URL with your repository URL. If the implementation is already committed, skip the commit command.
+**Vaishnavi V Pagad** · Technical assignment submission for AdhokAI
 
-```powershell
-git status
-git add .
-git diff --cached --stat
-git commit -m "Implement native Gemini weather assistant"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/WeatherAgent.git
-git push -u origin main
-```
-
-Suggested submission description
-
-> WeatherAgent is a Python CLI that uses Gemini native function calling to retrieve current weather and forecasts from Open-Meteo. It includes validated tool inputs, conversation history, execution traces and automated tests.
-
-## Author
-
-Vaishnavi V Pagad
+[Interview notes](docs/interview_notes.md) · [Architecture notes](docs/architecture.md) · [GitHub publication](docs/publication.md) · [Submission email draft](docs/submission_email.md)

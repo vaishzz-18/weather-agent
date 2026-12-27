@@ -1,5 +1,9 @@
 # Interview notes
 
+## 30-second introduction
+
+WeatherAgent is a CLI that answers weather questions using Gemini and Open-Meteo. Gemini chooses a native function call, Python retrieves the data, and Gemini turns the result into a readable answer. The optional Streamlit page shares the same agent.
+
 ## 60-second explanation
 
 WeatherAgent is a Python CLI that connects Gemini to Open-Meteo. The model reads the user's question and decides whether to request a native function call. My agent validates the arguments, runs an allowlisted weather function and sends the actual result back to Gemini. Gemini then summarizes the result. The CLI supports follow-up questions, optional tool traces and clear error messages. I tested the components with mocked APIs and verified both Open-Meteo and a Gemini native tool-calling round trip live.
@@ -11,6 +15,20 @@ WeatherAgent is a Python CLI that connects Gemini to Open-Meteo. The model reads
 - `weather_client.py` resolves a location, fetches weather and maps WMO codes. Ambiguous matches produce a clarification result.
 - `schemas.py` validates tool inputs and API records. Optional missing measurements remain null.
 - `cli.py` handles input, output, reset and exit. `config.py` loads the local key and configurable model.
+- `terminal.py` formats weather cards and tool activity. `app.py` provides the optional chat interface and session limits.
+
+## Walk through one question
+
+1. `WeatherAgent.ask` in `agent.py` sends the question, recent turns, system instructions and declarations to Gemini.
+2. The model may return one or more function calls. The agent preserves the original model content, including call metadata.
+3. `ToolRegistry.execute` in `tools.py` validates the arguments using `WeatherArgs` or `ForecastArgs` from `schemas.py`. It rejects unknown tools.
+4. `WeatherClient` resolves the city, calls Open-Meteo and returns a structured result with units and source. Expected failures return an error.
+5. The agent creates a function response for each call and sends the responses back to Gemini. It stops at a final answer or the tool limits.
+6. A successful turn is saved with its calls and responses. The latest eight complete turns are retained, so follow-ups can refer to earlier cities.
+
+## Design choices
+
+The CLI keeps the assignment focused on function calling. Python controls execution and validation. Separating the weather client makes HTTP behavior easy to test. Streamlit provides an optional view of the same results. Mocked tests check control flow; live tests separately check provider integration. Model availability, quotas and ambiguous cities remain limitations.
 
 ## Likely questions
 

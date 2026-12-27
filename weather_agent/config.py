@@ -1,5 +1,6 @@
 """Local configuration."""
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
@@ -11,9 +12,11 @@ class Settings:
     model: str
 
     @classmethod
-    def load(cls) -> "Settings":
+    def load(cls, secrets: Mapping[str, str] | None = None) -> "Settings":
         load_dotenv()
-        key = os.getenv("GEMINI_API_KEY", "").strip()
+        secrets = secrets or {}
+        key = (os.getenv("GEMINI_API_KEY", "").strip() or secrets.get("GEMINI_API_KEY", "").strip())
         if not key:
             raise ValueError("Set GEMINI_API_KEY in your local .env file or environment.")
-        return cls(key, os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.8-flash")
+        model = os.getenv("GEMINI_MODEL", "").strip() or secrets.get("GEMINI_MODEL", "").strip()
+        return cls(key, model or "gemini-3.8-flash")
