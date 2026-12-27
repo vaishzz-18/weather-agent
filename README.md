@@ -97,7 +97,7 @@ Verification during implementation
 
 | Check | Result |
 | --- | --- |
-| Deterministic suite | 29 passed, 2 live tests skipped |
+| Deterministic suite | 30 passed, 2 live tests skipped |
 | Open-Meteo live test | 1 passed, Gemini test skipped |
 | Gemini native round trip | Passed live end-to-end test with locally configured credentials |
 | Live CLI and follow-up | Passed using `gemini-3.1-flash-lite`; configured `gemini-3.8-flash` later returned HTTP 503 |

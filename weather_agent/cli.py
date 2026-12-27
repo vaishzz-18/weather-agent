@@ -2,6 +2,7 @@
 import argparse
 from rich import box
 from rich.console import Console
+from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.text import Text
 
@@ -33,7 +34,7 @@ def main() -> int:
                     answer = agent.ask(question)
                 for result in agent.tools.results:
                     show_weather(console, result)
-                console.print(Panel(Text(answer), title="Assistant", title_align="left",
+                console.print(Panel(Markdown(answer), title="Assistant", title_align="left",
                                     border_style="dim", box=box.ROUNDED, padding=(0, 2)))
                 ok = True
             except AgentError as exc:
