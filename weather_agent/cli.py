@@ -1,34 +1,15 @@
 """Interactive and single-question command line interface."""
 import argparse
+from rich import box
 from rich.console import Console
 from rich.panel import Panel
-from rich.table import Table
 from rich.text import Text
 
 from .agent import AgentError, WeatherAgent
 from .config import Settings
+from .terminal import show_trace, show_weather
 from .tools import ToolRegistry
 from .weather_client import WeatherClient
-
-
-def show_trace(console: Console, events: list[dict]) -> None:
-    """Present execution details in a readable terminal table."""
-    if not events:
-        console.print("[dim]No weather tools were called.[/dim]")
-        return
-    table = Table(title="Weather tool activity", title_style="bold cyan", border_style="dim")
-    table.add_column("Tool", style="cyan")
-    table.add_column("Location / input")
-    table.add_column("Status")
-    table.add_column("Time", justify="right")
-    for event in events:
-        location = event.get("location") or {}
-        label = ", ".join(str(location[k]) for k in ("name", "admin1", "country") if location.get(k))
-        label = label or event.get("arguments", {}).get("city", "—")
-        status = Text("Success" if event["success"] else event["summary"],
-                      style="green" if event["success"] else "red")
-        table.add_row(Text(event["tool"]), Text(label), status, f'{event["duration_ms"]:.1f} ms')
-    console.print(table)
 
 
 def main() -> int:
@@ -48,11 +29,16 @@ def main() -> int:
 
         def ask(question: str) -> bool:
             try:
-                console.print(Panel(Text(agent.ask(question)), title="WeatherAgent",
-                                    border_style="cyan", padding=(0, 1)))
+                with console.status("[cyan]Checking weather…[/cyan]", spinner="dots"):
+                    answer = agent.ask(question)
+                for result in agent.tools.results:
+                    show_weather(console, result)
+                console.print(Panel(Text(answer), title="Assistant", title_align="left",
+                                    border_style="dim", box=box.ROUNDED, padding=(0, 2)))
                 ok = True
             except AgentError as exc:
-                console.print(Text(str(exc), style="red"))
+                console.print(Panel(Text(str(exc), style="red"), title="Request failed",
+                                    title_align="left", border_style="red", box=box.ROUNDED))
                 ok = False
             if args.trace:
                 show_trace(console, agent.tools.trace)
@@ -60,12 +46,15 @@ def main() -> int:
 
         if args.question is not None:
             return 0 if ask(args.question) else 1
-        console.print(Panel("Ask about current weather or forecasts.\n"
-                            "Try: What’s the weather in Hyderabad? / Will it rain in Tokyo tomorrow?\n"
-                            "/clear resets the conversation · /exit quits", title="WeatherAgent"))
+        console.print(Panel(
+            Text.from_markup("[bold cyan]WeatherAgent[/bold cyan]\n"
+                             "Live weather and forecasts from Open-Meteo\n\n"
+                             "[dim]Try: What’s the weather in Dharwad?\n"
+                             "/clear  Reset conversation     /exit  Quit[/dim]"),
+            border_style="cyan", box=box.ROUNDED, padding=(1, 2)))
         while True:
             try:
-                question = console.input("[bold]You > [/]").strip()
+                question = console.input("[bold cyan]You[/bold cyan] [dim]›[/dim] ").strip()
                 if question == "/exit":
                     break
                 if question == "/clear":

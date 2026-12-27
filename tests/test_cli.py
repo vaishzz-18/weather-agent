@@ -11,6 +11,7 @@ def test_single_question_cli(monkeypatch, capsys):
     agent = Mock()
     agent.ask.return_value = "Hello from the assistant"
     agent.tools.trace = []
+    agent.tools.results = []
     monkeypatch.setattr(cli.WeatherAgent, "create", lambda *_: agent)
     assert cli.main() == 0
     agent.ask.assert_called_once_with("Hello")

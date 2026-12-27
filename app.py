@@ -1,4 +1,6 @@
 """Browser interface for WeatherAgent. Run with streamlit run app.py."""
+from html import escape
+
 import streamlit as st
 
 from weather_agent.agent import AgentError, WeatherAgent
@@ -14,8 +16,15 @@ st.markdown("""
   padding: 1.65rem 1.8rem; border-radius: 18px; color: white; margin-bottom: 1rem;}
 .weather-hero h1 {color: white; font-size: 2.25rem; margin: 0; letter-spacing: -.04em;}
 .weather-hero p {color: #d6edf5; margin: .4rem 0 0; font-size: 1rem;}
-[data-testid="stMetric"] {border: 1px solid rgba(128,150,170,.3);
-  border-radius: 12px; padding: .8rem; background: rgba(100,150,180,.05);}
+.weather-grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: .7rem; margin: .7rem 0;}
+.weather-stat {min-width: 0; border: 1px solid rgba(128,150,170,.3); border-radius: 12px;
+  padding: .75rem .85rem; background: rgba(100,150,180,.06);}
+.weather-stat-label {font-size: .85rem; opacity: .8; margin-bottom: .35rem;}
+.weather-stat-value {display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .4rem;
+  overflow-wrap: anywhere; line-height: 1.2;}
+.weather-stat-number {font-size: 1.65rem; font-weight: 600;}
+.weather-stat-unit {font-size: .95rem; opacity: .85;}
 </style>
 <div class="weather-hero"><h1>🌤️ WeatherAgent</h1>
 <p>Live conditions and forecasts, in a conversation.</p></div>
@@ -29,6 +38,25 @@ def value_with_unit(value, unit):
     return f"{value:g} {unit or ''}".strip() if isinstance(value, (int, float)) else str(value)
 
 
+def render_stats(current, units):
+    """Render responsive cards with full units, including on narrow screens."""
+    cards = []
+    for label, key in (("Temperature", "temperature_2m"), ("Feels like", "apparent_temperature"),
+                       ("Humidity", "relative_humidity_2m"), ("Wind", "wind_speed_10m")):
+        value = current.get(key)
+        number = value_with_unit(value, None)
+        unit = units.get(key, "") if value is not None else ""
+        cards.append(
+            '<div class="weather-stat">'
+            f'<div class="weather-stat-label">{escape(label)}</div>'
+            '<div class="weather-stat-value">'
+            f'<span class="weather-stat-number">{escape(number)}</span>'
+            f'<span class="weather-stat-unit">{escape(str(unit or ""))}</span>'
+            '</div></div>'
+        )
+    st.markdown('<div class="weather-grid">' + "".join(cards) + '</div>', unsafe_allow_html=True)
+
+
 def render_weather(result):
     location = result.get("location") or {}
     place = ", ".join(str(location[k]) for k in ("name", "admin1", "country") if location.get(k))
@@ -38,11 +66,7 @@ def render_weather(result):
             current, units = result["current"], result.get("current_units", {})
             st.caption(f"Current conditions · {current.get('time', 'Time unavailable')} · Local time")
             st.markdown(f"**{current.get('condition') or 'Condition unavailable'}**")
-            columns = st.columns(4)
-            for col, label, key in zip(columns, ("Temperature", "Feels like", "Humidity", "Wind"),
-                                       ("temperature_2m", "apparent_temperature",
-                                        "relative_humidity_2m", "wind_speed_10m")):
-                col.metric(label, value_with_unit(current.get(key), units.get(key)))
+            render_stats(current, units)
             if current.get("precipitation") is not None:
                 st.caption("Precipitation · " + value_with_unit(
                     current["precipitation"], units.get("precipitation")))

@@ -67,7 +67,7 @@ Edit the local `.env` file and set `GEMINI_API_KEY` to your Google AI Studio API
 
 In interactive mode, use `/clear` to reset history and `/exit` to quit. Try comparing Delhi and Mumbai, asking for Tokyo in Fahrenheit, or following a current-weather question with “What about tomorrow?”
 
-The `--trace` option displays a compact tool activity table.
+The CLI displays weather cards with local time, units and source. The `--trace` option adds a compact tool activity table. Forecasts appear in a daily table.
 
 ## Browser interface
 
@@ -97,7 +97,7 @@ Verification during implementation
 
 | Check | Result |
 | --- | --- |
-| Deterministic suite | 27 passed, 2 live tests skipped |
+| Deterministic suite | 29 passed, 2 live tests skipped |
 | Open-Meteo live test | 1 passed, Gemini test skipped |
 | Gemini native round trip | Passed live end-to-end test with locally configured credentials |
 | Live CLI and follow-up | Passed using `gemini-3.1-flash-lite`; configured `gemini-3.8-flash` later returned HTTP 503 |
@@ -113,6 +113,7 @@ If Gemini reports high demand, retry later or set `GEMINI_MODEL` to another func
 weather_agent/
   agent.py           Gemini loop and session history
   cli.py             Interactive and single-question CLI
+  terminal.py        Weather cards and tool activity formatting
   config.py          Environment configuration
   schemas.py         Validated inputs and API records
   tools.py           Tool declarations, allowlist and trace
